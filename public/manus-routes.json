@@ -1,0 +1,12 @@
+{
+  "routes": [
+    { "path": "/", "title": "The Base Resource Library" },
+    { "path": "/admin/login", "title": "Admin Login" },
+    { "path": "/admin", "title": "Admin Resources" },
+    { "path": "/admin/resources", "title": "Resource Management" },
+    { "path": "/admin/resources/new", "title": "Add Resource" },
+    { "path": "/admin/resources/:id/edit", "title": "Edit Resource" },
+    { "path": "/admin/tags", "title": "Tag Management" },
+    { "path": "/admin/types", "title": "Resource Type Management" }
+  ]
+}
