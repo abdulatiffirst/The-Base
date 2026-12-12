@@ -151,9 +151,9 @@ export function PublicLibrary() {
               </button>
             )}
           </label>
-          <Link className="admin-link" to="/admin/login">
-            Admin
-          </Link>
+          {/* <Link className="admin-link" to="/admin/login">
+           {"Admin>"}
+          </Link> */}
         </div>
       </header>{" "}
       <main className="public-main page-rail">

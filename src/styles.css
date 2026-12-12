@@ -39,10 +39,10 @@ a { color: inherit; text-decoration: none; }
 .mobile-only { display: none; }
 .page-rail { width: min(100% - clamp(40px, 8vw, 128px), 1320px); margin-inline: auto; }
 
-.wordmark { display: inline-block; font-size: 1.06rem; font-weight: 600; letter-spacing: -.045em; }
+.wordmark { display: inline-block; font-size: 1.8rem; font-weight: 600; letter-spacing: -.045em; }
 .eyebrow { color: var(--secondary); font-size: .67rem; font-weight: 600; letter-spacing: .14em; line-height: 1.2; text-transform: uppercase; }
 .public-shell { min-height: 100vh; display: flex; flex-direction: column; }
-.admin-link { color: var(--secondary); font-size: .79rem;  padding-block: 4px; text-decoration: underline; }
+.admin-link { color: var(--secondary); font-size: .9rem;  padding-block: 4px;  }
 .admin-link:hover { color: var(--text); border-color: var(--text); }
 .public-main { flex: 1; padding-block: 0px 90px; }
 .intro-block { max-width: 640px; margin-bottom: 64px; }
@@ -351,24 +351,63 @@ a { color: inherit; text-decoration: none; }
   .resource-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
-.public-header { position: sticky; top: 0; z-index: 40; background: var(--bg); border-bottom: 1px solid var(--divider); }
-.public-header-inner { height: 76px; display: grid; grid-template-columns: 1fr minmax(0, 560px) 1fr; align-items: center; gap: 24px; }
-.public-header-inner > :first-child { justify-self: start; }
-.public-header-inner .admin-link { justify-self: end; }
-.public-header .search-box { max-width: none; }
-
-.public-main { flex: 1; padding-block: 40px 90px; }
-.library-controls { padding-block: 0 20px; margin-bottom: 34px; border-bottom: 1px solid var(--divider); }
-.filter-panel { display: grid; gap: 21px; margin-top: 0; }
-
-@media (max-width: 760px) {
-  .public-header-inner { height: auto; grid-template-columns: 1fr auto; grid-template-areas: "logo admin" "search search"; row-gap: 10px; padding-block: 12px; }
-  .public-header-inner > :first-child { grid-area: logo; }
-  .public-header-inner .admin-link { grid-area: admin; }
-  .public-header-inner .search-box { grid-area: search; min-width: 0; }
-  .filter-panel.open { margin-top: 16px; }
+/* Public header */
+.public-header {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background: var(--bg);
+  border-bottom: 1px solid var(--divider);
+  margin-bottom: 25px;
 }
 
+.public-header-inner {
+  min-height: 76px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 24px;
+}
+
+.public-header .search-box {
+  width: min(100%, 650px);
+  max-width: 650px;
+  flex: 1;
+  min-width: 0;
+}
+
+/* Phones */
+@media (max-width: 760px) {
+  .public-header-inner {
+    min-height: auto;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "logo"
+      "search";
+    gap: 14px;
+    padding-block: 14px;
+  
+  }
+
+  .public-header-inner > :first-child {
+    grid-area: logo;
+    min-width: 0;
+  }
+
+  .public-header .search-box {
+    grid-area: search;
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    height: 42px;
+  }
+
+  .public-header .search-box input {
+    min-width: 0;
+    width: 100%;
+  }
+}
 .type-filter-row, .popular-tag-row { gap: 8px; margin-top: 14px; }
 
 

@@ -15,7 +15,7 @@ export const iconMap: Record<IconName, LucideIcon> = {
 }
 
 export function Logo({ to = '/' }: { to?: string }) {
-  return <Link to={to} className="wordmark" aria-label="The Base home">The Base</Link>
+  return <Link to={to} className="wordmark" aria-label="The Base home">the base<span style={{color:"red"}}>.</span></Link>
 }
 
 export function Icon({ name, size = 15, strokeWidth = 1.7 }: { name: IconName; size?: number; strokeWidth?: number }) {
