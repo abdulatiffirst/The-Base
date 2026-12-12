@@ -151,9 +151,7 @@ export function PublicLibrary() {
               </button>
             )}
           </label>
-          {/* <Link className="admin-link" to="/admin/login">
-           {"Admin>"}
-          </Link> */}
+        
         </div>
       </header>{" "}
       <main className="public-main page-rail">
@@ -261,6 +259,9 @@ export function PublicLibrary() {
           </a>
 
           <a href="mailto:abdulatifabdunazirov@gmail.com">Email</a>
+            <Link className="admin-link" to="/admin/login">
+           {"Admin>"}
+          </Link>
         </nav>
       </footer>
     </div>
