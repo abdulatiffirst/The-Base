@@ -8,7 +8,7 @@ import { AdminTypes } from '../pages/AdminTypes'
 import { NotFoundPage } from '../pages/NotFoundPage'
 import { PublicLibrary } from '../pages/PublicLibrary'
 import { ResourceForm } from '../pages/ResourceForm'
-
+import { OAuthConsent } from '../pages/OAuthConsent'
 function ProtectedAdmin() {
   const { session, authLoading } = useApp()
   if (authLoading) return null
@@ -29,5 +29,6 @@ export default function App() {
       <Route path="types" element={<AdminTypes />} />
     </Route>
     <Route path="*" element={<NotFoundPage />} />
+    <Route path="/oauth/consent" element={<OAuthConsent />} />
   </Routes>
 }
