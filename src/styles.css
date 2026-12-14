@@ -454,3 +454,7 @@ a { color: inherit; text-decoration: none; }
     gap: 18px;
   }
 }
+
+/* Resource deadlines */
+.resource-deadline { color: var(--accent-dark); font-size: .73rem; font-weight: 500; }
+.deadline-field { margin-top: 17px; }
