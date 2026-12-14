@@ -2,7 +2,7 @@ import type { IconName, LocalState, Resource, ResourceDraft, ResourceType, Tag }
 import { supabase } from '../supabase/client'
 import type { DataProvider } from './providerTypes'
 
-interface ResourceRow { id: string; title: string; url: string; type_id: string; image_path: string | null; is_public: boolean; created_at: string; updated_at: string; resource_tags?: Array<{ tag_id: string }> }
+interface ResourceRow { id: string; title: string; url: string; type_id: string; image_path: string | null; is_public: boolean; deadline: string | null; created_at: string; updated_at: string; resource_tags?: Array<{ tag_id: string }> }
 interface TagRow { id: string; name: string; slug: string; created_at: string }
 interface TypeRow { id: string; name: string; slug: string; icon: IconName; created_at: string }
 
@@ -16,14 +16,14 @@ const assertNoError = (result: { data: unknown; error: { message: string } | nul
 }
 const mapTag = (row: TagRow): Tag => ({ id: row.id, name: row.name, slug: row.slug, createdAt: row.created_at })
 const mapType = (row: TypeRow): ResourceType => ({ id: row.id, name: row.name, slug: row.slug, icon: row.icon, createdAt: row.created_at })
-const mapResource = (row: ResourceRow): Resource => ({ id: row.id, title: row.title, url: row.url, typeId: row.type_id, imagePath: row.image_path, isPublic: row.is_public, createdAt: row.created_at, updatedAt: row.updated_at, tags: row.resource_tags?.map((tag) => tag.tag_id) ?? [] })
+const mapResource = (row: ResourceRow): Resource => ({ id: row.id, title: row.title, url: row.url, typeId: row.type_id, imagePath: row.image_path, isPublic: row.is_public, deadline: row.deadline ?? null, createdAt: row.created_at, updatedAt: row.updated_at, tags: row.resource_tags?.map((tag) => tag.tag_id) ?? [] })
 
 export const supabaseRepository: DataProvider = {
   mode: 'supabase',
   async getState() {
     const client = requireClient()
     const [resources, tags, types] = await Promise.all([
-      client.from('resources').select('id,title,url,type_id,image_path,is_public,created_at,updated_at,resource_tags(tag_id)').order('created_at', { ascending: false }),
+      client.from('resources').select('id,title,url,type_id,image_path,is_public,deadline,created_at,updated_at,resource_tags(tag_id)').order('created_at', { ascending: false }),
       client.from('tags').select('id,name,slug,created_at').order('name'),
       client.from('resource_types').select('id,name,slug,icon,created_at').order('name'),
     ])
@@ -35,13 +35,13 @@ export const supabaseRepository: DataProvider = {
   },
   async createResource(draft) {
     const client = requireClient()
-    const resource = assertNoError(await client.from('resources').insert({ title: draft.title, url: draft.url, type_id: draft.typeId, image_path: draft.imagePath, is_public: draft.isPublic }).select('id,title,url,type_id,image_path,is_public,created_at,updated_at').single()) as ResourceRow
+    const resource = assertNoError(await client.from('resources').insert({ title: draft.title, url: draft.url, type_id: draft.typeId, image_path: draft.imagePath, is_public: draft.isPublic, deadline: draft.deadline ?? null }).select('id,title,url,type_id,image_path,is_public,created_at,updated_at').single()) as ResourceRow
     if (draft.tags.length) assertNoError(await client.from('resource_tags').insert(draft.tags.map((tagId) => ({ resource_id: resource.id, tag_id: tagId }))))
     return mapResource({ ...resource, resource_tags: draft.tags.map((tagId) => ({ tag_id: tagId })) })
   },
   async updateResource(id, draft) {
     const client = requireClient()
-    const resource = assertNoError(await client.from('resources').update({ title: draft.title, url: draft.url, type_id: draft.typeId, image_path: draft.imagePath, is_public: draft.isPublic }).eq('id', id).select('id,title,url,type_id,image_path,is_public,created_at,updated_at').single()) as ResourceRow
+    const resource = assertNoError(await client.from('resources').update({ title: draft.title, url: draft.url, type_id: draft.typeId, image_path: draft.imagePath, is_public: draft.isPublic, deadline: draft.deadline ?? null }).eq('id', id).select('id,title,url,type_id,image_path,is_public,created_at,updated_at').single()) as ResourceRow
     assertNoError(await client.from('resource_tags').delete().eq('resource_id', id))
     if (draft.tags.length) assertNoError(await client.from('resource_tags').insert(draft.tags.map((tagId) => ({ resource_id: id, tag_id: tagId }))))
     return mapResource({ ...resource, resource_tags: draft.tags.map((tagId) => ({ tag_id: tagId })) })
