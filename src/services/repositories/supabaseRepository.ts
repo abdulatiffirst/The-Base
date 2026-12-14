@@ -35,13 +35,13 @@ export const supabaseRepository: DataProvider = {
   },
   async createResource(draft) {
     const client = requireClient()
-    const resource = assertNoError(await client.from('resources').insert({ title: draft.title, url: draft.url, type_id: draft.typeId, image_path: draft.imagePath, is_public: draft.isPublic, deadline: draft.deadline ?? null }).select('id,title,url,type_id,image_path,is_public,created_at,updated_at').single()) as ResourceRow
+    const resource = assertNoError(await client.from('resources').insert({ title: draft.title, url: draft.url, type_id: draft.typeId, image_path: draft.imagePath, is_public: draft.isPublic, deadline: draft.deadline ?? null }).select('id,title,url,type_id,image_path,is_public,deadline,created_at,updated_at').single()) as ResourceRow
     if (draft.tags.length) assertNoError(await client.from('resource_tags').insert(draft.tags.map((tagId) => ({ resource_id: resource.id, tag_id: tagId }))))
     return mapResource({ ...resource, resource_tags: draft.tags.map((tagId) => ({ tag_id: tagId })) })
   },
   async updateResource(id, draft) {
     const client = requireClient()
-    const resource = assertNoError(await client.from('resources').update({ title: draft.title, url: draft.url, type_id: draft.typeId, image_path: draft.imagePath, is_public: draft.isPublic, deadline: draft.deadline ?? null }).eq('id', id).select('id,title,url,type_id,image_path,is_public,created_at,updated_at').single()) as ResourceRow
+    const resource = assertNoError(await client.from('resources').update({ title: draft.title, url: draft.url, type_id: draft.typeId, image_path: draft.imagePath, is_public: draft.isPublic, deadline: draft.deadline ?? null }).eq('id', id).select('id,title,url,type_id,image_path,is_public,deadline,created_at,updated_at').single()) as ResourceRow
     assertNoError(await client.from('resource_tags').delete().eq('resource_id', id))
     if (draft.tags.length) assertNoError(await client.from('resource_tags').insert(draft.tags.map((tagId) => ({ resource_id: id, tag_id: tagId }))))
     return mapResource({ ...resource, resource_tags: draft.tags.map((tagId) => ({ tag_id: tagId })) })
