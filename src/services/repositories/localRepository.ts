@@ -32,7 +32,7 @@ export const localRepository = {
   },
   getState(): LocalState { return clone(this.ensureSeeded()) },
   saveState(state: LocalState) { writeState(clone(state)) },
-  getPublicResources(): Resource[] { return this.getState().resources.filter((resource) => resource.isPublic) },
+  getPublicResources(): Resource[] { const today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10); return this.getState().resources.filter((resource) => resource.isPublic && (!resource.deadline || resource.deadline >= today)) },
   getAllResources(): Resource[] { return this.getState().resources },
   getResourceById(id: string): Resource | undefined { return this.getState().resources.find((resource) => resource.id === id) },
   createResource(draft: ResourceDraft): Resource {

@@ -11,6 +11,7 @@ export interface Resource {
   isPublic: boolean;
   createdAt: string;
   updatedAt: string;
+  deadline?: string | null;
 }
 
 export interface ResourceType {
@@ -41,6 +42,7 @@ export interface ResourceDraft {
   imagePath: string | null;
   tags: string[];
   isPublic: boolean;
+  deadline?: string | null;
 }
 
 export interface Filters {

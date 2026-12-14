@@ -8,7 +8,7 @@ import { z } from 'npm:zod@^4.3.6'
 
 const BUCKET = Deno.env.get('IMAGE_BUCKET') ?? 'resource-images'
 const ICONS = ['youtube', 'globe', 'file', 'user', 'bookmark', 'book-open', 'briefcase', 'camera', 'code', 'heart', 'image', 'link', 'music', 'pen-tool', 'rss', 'star', 'terminal', 'video'] as const
-const SEL = 'id,title,url,type_id,image_path,is_public,created_at,updated_at,resource_tags(tag_id)'
+const SEL = 'id,title,url,type_id,image_path,is_public,deadline,created_at,updated_at,resource_tags(tag_id)'
 const slug = (s: string) => s.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
 const clean = (s: string) => s.trim().replace(/\s+/g, ' ')
 const isHttp = (u: string) => { try { return ['http:', 'https:'].includes(new URL(u).protocol) } catch { return false } }
@@ -59,6 +59,8 @@ function buildServer(sb: any) {
   const server = new McpServer({ name: 'the-base', version: '1.0.0' })
   const RO = { readOnlyHint: true }, DEL = { destructiveHint: true }
   const tagsArg = z.array(z.string()).describe('Tag names; missing tags are created automatically')
+  const deadlineArg = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD.').nullable().optional()
+  const validateDeadline = (value: string | null | undefined) => { if (value && (!/^\d{4}-\d{2}-\d{2}$/.test(value) || Number.isNaN(Date.parse(value)) || new Date(`${value}T00:00:00.000Z`).toISOString().slice(0, 10) !== value)) throw new UserError('Deadline must be a real calendar date in YYYY-MM-DD format.') }
 
   const ctx = async () => {
     const [t, g] = await Promise.all([sb.from('resource_types').select('*').order('name'), sb.from('tags').select('*').order('name')])
@@ -79,7 +81,7 @@ function buildServer(sb: any) {
   const shape = (c: { types: Row[]; tags: Row[] }, r: Row) => ({
     id: r.id, title: r.title, url: r.url, type: c.types.find((t) => t.id === r.type_id)?.name ?? 'Unknown',
     tags: (r.resource_tags ?? []).map((x: Row) => c.tags.find((t) => t.id === x.tag_id)?.name).filter(Boolean),
-    isPublic: r.is_public, image: imageOf(r.image_path), createdAt: r.created_at, updatedAt: r.updated_at,
+    isPublic: r.is_public, deadline: r.deadline ?? null, image: imageOf(r.image_path), createdAt: r.created_at, updatedAt: r.updated_at,
   })
   const getRow = async (id: string) => {
     const { data, error } = await sb.from('resources').select(SEL).eq('id', id).maybeSingle()
@@ -106,11 +108,16 @@ function buildServer(sb: any) {
   }
 
   server.registerTool('list_resources', {
-    title: 'List resources', description: 'Search and list resources. Filter by title text, type name, tag name and visibility. Newest first.',
-    inputSchema: z.object({ query: z.string().optional(), type: z.string().optional(), tag: z.string().optional(), visibility: z.enum(['all', 'public', 'private']).default('all'), limit: z.number().int().min(1).max(200).default(50), offset: z.number().int().min(0).default(0) }), annotations: RO,
-  }, wrap(async ({ query, type, tag, visibility, limit, offset }) => {
+    title: 'List resources', description: 'Search and list resources. Filter by title text, type name, tag name and visibility. Set deadlinesOnly=true to list upcoming deadlines soonest first. Public results exclude expired resources.',
+    inputSchema: z.object({ query: z.string().optional(), type: z.string().optional(), tag: z.string().optional(), visibility: z.enum(['all', 'public', 'private']).default('all'), deadlinesOnly: z.boolean().default(false), limit: z.number().int().min(1).max(200).default(50), offset: z.number().int().min(0).default(0) }), annotations: RO,
+  }, wrap(async ({ query, type, tag, visibility, deadlinesOnly, limit, offset }) => {
     const c = await ctx()
-    let qb = sb.from('resources').select(SEL, { count: 'exact' }).order('created_at', { ascending: false }).range(offset, offset + limit - 1)
+    const today = new Date().toISOString().slice(0, 10)
+    let qb = sb.from('resources').select(SEL, { count: 'exact' })
+    if (visibility === 'public') qb = qb.or(`deadline.is.null,deadline.gte.${today}`)
+    if (deadlinesOnly) qb = qb.not('deadline', 'is', null).gte('deadline', today).order('deadline', { ascending: true })
+    else qb = qb.order('created_at', { ascending: false })
+    qb = qb.range(offset, offset + limit - 1)
     if (query) qb = qb.ilike('title', `%${query.replace(/[%_\\]/g, '\\$&')}%`)
     if (type) qb = qb.eq('type_id', findType(c.types, type).id)
     if (visibility !== 'all') qb = qb.eq('is_public', visibility === 'public')
@@ -130,22 +137,23 @@ function buildServer(sb: any) {
 
   server.registerTool('create_resource', {
     title: 'Create resource', description: 'Add a resource. Tip: call fetch_metadata first for the title, type and image.',
-    inputSchema: z.object({ url: z.string(), title: z.string().min(1), type: z.string().describe('Type name, e.g. Website'), tags: tagsArg.default([]), isPublic: z.boolean().default(true), imageUrl: z.string().optional() }),
+    inputSchema: z.object({ url: z.string(), title: z.string().min(1), type: z.string().describe('Type name, e.g. Website'), tags: tagsArg.default([]), isPublic: z.boolean().default(true), imageUrl: z.string().optional(), deadline: deadlineArg }),
   }, wrap(async (a) => {
     if (!isHttp(a.url)) throw new UserError('URL must start with http:// or https://')
     if (a.imageUrl && !isHttp(a.imageUrl)) throw new UserError('imageUrl must be http(s).')
+    validateDeadline(a.deadline)
     const c = await ctx(), type = findType(c.types, a.type)
     const dup = q(await sb.from('resources').select('id,title').eq('url', a.url).limit(1))
     if (dup.length) throw new UserError(`A resource with this URL already exists: "${dup[0].title}" (${dup[0].id}).`)
     const tags = await ensureTags(c, a.tags)
-    const row = q(await sb.from('resources').insert({ title: clean(a.title), url: a.url, type_id: type.id, image_path: a.imageUrl ?? null, is_public: a.isPublic }).select('id').single())
+    const row = q(await sb.from('resources').insert({ title: clean(a.title), url: a.url, type_id: type.id, image_path: a.imageUrl ?? null, is_public: a.isPublic, deadline: a.deadline ?? null }).select('id').single())
     await setTags(row.id, tags)
     return shape(c, await getRow(row.id))
   }))
 
   server.registerTool('update_resource', {
     title: 'Update resource', description: 'Change fields of a resource. Omitted fields are unchanged. Passing tags replaces the whole tag list.',
-    inputSchema: z.object({ id: z.string(), title: z.string().optional(), url: z.string().optional(), type: z.string().optional(), tags: tagsArg.optional(), isPublic: z.boolean().optional() }),
+    inputSchema: z.object({ id: z.string(), title: z.string().optional(), url: z.string().optional(), type: z.string().optional(), tags: tagsArg.optional(), isPublic: z.boolean().optional(), deadline: deadlineArg }),
   }, wrap(async (a) => {
     const c = await ctx(); await getRow(a.id)
     const patch: Row = {}
@@ -153,6 +161,7 @@ function buildServer(sb: any) {
     if (a.url !== undefined) { if (!isHttp(a.url)) throw new UserError('URL must start with http:// or https://'); patch.url = a.url }
     if (a.type !== undefined) patch.type_id = findType(c.types, a.type).id
     if (a.isPublic !== undefined) patch.is_public = a.isPublic
+    if (a.deadline !== undefined) { validateDeadline(a.deadline); patch.deadline = a.deadline }
     const tags = a.tags ? await ensureTags(c, a.tags) : null
     if (Object.keys(patch).length) q(await sb.from('resources').update(patch).eq('id', a.id))
     if (tags) await setTags(a.id, tags)

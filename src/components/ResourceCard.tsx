@@ -9,6 +9,7 @@ export function ResourceCard({ resource, type, tags }: { resource: Resource; typ
     <div className="resource-card-copy">
       <h2>{resource.title}</h2>
       {type && <TypeLabel name={type.name} icon={type.icon} />}
+      {resource.deadline && <time className="resource-deadline" dateTime={resource.deadline}>Deadline: {new Date(`${resource.deadline}T12:00:00`).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })}</time>}
       {tags.length > 0 && <div className="tag-row">{tags.map((tag) => <TagChip key={tag.id} muted>{tag.name}</TagChip>)}</div>}
     </div>
   </a>
