@@ -35,6 +35,7 @@ export function PublicLibrary() {
   const [visibleCount, setVisibleCount] = useState(BATCH_SIZE);
   const [loading, setLoading] = useState(false);
   const [mobileFilters, setMobileFilters] = useState(false);
+  const [deadlinesOnly, setDeadlinesOnly] = useState(false);
   const normalize = (value: string) =>
     value
       .toLowerCase()
@@ -42,18 +43,19 @@ export function PublicLibrary() {
       .replace(/[\u0300-\u036f]/g, "")
       .trim();
   const sentinel = useRef<HTMLDivElement | null>(null);
-  const publicResources = useMemo(
-    () => state.resources.filter((resource) => resource.isPublic),
-    [state.resources],
-  );
+  const publicResources = useMemo(() => {
+    const today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+    return state.resources.filter((resource) => resource.isPublic && (!resource.deadline || resource.deadline >= today));
+  }, [state.resources]);
   const filteredResources = useMemo(() => {
     // type and tag filters still go through the repository; text search is handled here
     const base = localRepository.filterResources(publicResources, {
       ...filters,
       query: "",
     });
+    const deadlineFiltered = deadlinesOnly ? base.filter((resource) => Boolean(resource.deadline)).sort((a, b) => (a.deadline ?? "").localeCompare(b.deadline ?? "")) : base;
     const words = normalize(filters.query).split(/\s+/).filter(Boolean);
-    if (words.length === 0) return base;
+    if (words.length === 0) return deadlineFiltered;
 
     const tagNames = new Map(
       state.tags.map((tag) => [tag.id, normalize(tag.name)]),
@@ -62,7 +64,7 @@ export function PublicLibrary() {
       state.types.map((type) => [type.id, normalize(type.name)]),
     );
 
-    const scored = base
+    const scored = deadlineFiltered
       .map((resource) => {
         const title = normalize(resource.title);
         const tags = resource.tags
@@ -87,7 +89,7 @@ export function PublicLibrary() {
     return scored
       .sort((a, b) => b.score - a.score)
       .map((item) => item.resource);
-  }, [filters, publicResources, state.tags, state.types]);
+  }, [filters, publicResources, state.tags, state.types, deadlinesOnly]);
   const visibleResources = filteredResources.slice(0, visibleCount);
   const marqueeTags = useMemo(() => {
     if (state.tags.length === 0) return [];
@@ -124,8 +126,7 @@ export function PublicLibrary() {
     return () => observer.disconnect();
   }, [filteredResources.length, loading, visibleCount]);
 
-  const reset = () =>
-    setFilters({ query: "", typeId: "", tagIds: [], sort: "newest" });
+  const reset = () => { setFilters({ query: "", typeId: "", tagIds: [], sort: "newest" }); setDeadlinesOnly(false); };
   const setFilter = <K extends keyof Filters>(key: K, value: Filters[K]) =>
     setFilters((current) => ({ ...current, [key]: value }));
   return (
@@ -166,6 +167,7 @@ export function PublicLibrary() {
                 >
                   All
                 </button>
+                <button className={`type-filter ${deadlinesOnly ? "active" : ""}`} onClick={() => { setDeadlinesOnly((value) => !value); setFilter("typeId", ""); }} aria-pressed={deadlinesOnly}>Deadlines</button>
                 {state.types.map((type) => (
                   <button
                     key={type.id}
@@ -193,7 +195,7 @@ export function PublicLibrary() {
             {filteredResources.length}{" "}
             {filteredResources.length === 1 ? "resource" : "resources"}
           </span>
-          {(filters.query || filters.typeId || filters.tagIds.length) && (
+          {(filters.query || filters.typeId || filters.tagIds.length || deadlinesOnly) && (
             <button className="clear-link" onClick={reset}>
               Reset filters <X size={13} />
             </button>
